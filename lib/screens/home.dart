@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:aistorybuddy/data//story.dart';
+import 'package:aistorybuddy/storycard.dart';
 
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key, required this.title});
@@ -13,13 +16,127 @@ class MyHomePage extends StatefulWidget {
 
 class _MyHomePageState extends State<MyHomePage> {
   final FlutterTts _flutterTts = FlutterTts();
-  Map _currentVoice = {};
+  Map<String, String>? _currentVoice;
   bool isPlaying = false;
+
+  // --- New State Variables ---
+  List<Story> _stories = [];
+  int _currentIndex = 0;
+  bool _isLoading = true;
+
   @override
   void initState() {
     super.initState();
+    _loadStories(); // Load stories into state immediately
     initTTS();
-    getStories();
+  }
+
+  @override
+  void dispose() {
+    _flutterTts.stop();
+    super.dispose();
+  }
+
+  // Fetch stories and save them to the _stories list
+  Future<void> _loadStories() async {
+    final stories = await StoryRepository().loadLocalStories();
+    if (mounted) {
+      setState(() {
+        _stories = stories;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> initTTS() async {
+    try {
+      final data = await _flutterTts.getVoices;
+      if (data != null) {
+        List<Map> voices = List<Map>.from(data);
+        var enVoices = voices
+            .where(
+              (voice) =>
+                  voice['name'] != null &&
+                  voice['name'].toString().toLowerCase().contains('en'),
+            )
+            .toList();
+
+        if (enVoices.isNotEmpty) {
+          setState(() {
+            _currentVoice = Map<String, String>.from(enVoices.first);
+          });
+          setTTSVoice(_currentVoice!);
+        }
+      }
+    } catch (error) {
+      debugPrint("Error fetching voices: $error");
+    }
+
+    _flutterTts.setCompletionHandler(() {
+      if (mounted) {
+        setState(() {
+          isPlaying = false;
+        });
+      }
+    });
+  }
+
+  void setTTSVoice(Map<String, String> voice) {
+    _flutterTts.setVoice({'name': voice['name']!, 'locale': voice['locale']!});
+  }
+
+  Future<void> speak(String text) async {
+    await _flutterTts.speak(text);
+    if (mounted) {
+      setState(() {
+        isPlaying = true;
+      });
+    }
+  }
+
+  Future<void> stop() async {
+    await _flutterTts.stop();
+    if (mounted) {
+      setState(() {
+        isPlaying = false;
+      });
+    }
+  }
+
+  Future<void> pause() async {
+    await _flutterTts.pause();
+    if (mounted) {
+      setState(() {
+        isPlaying = false;
+      });
+    }
+  }
+
+  void toggleButton(String text) {
+    if (isPlaying) {
+      pause();
+    } else {
+      speak(text);
+    }
+  }
+
+  // --- Navigation Logic ---
+  void _nextStory() {
+    if (_currentIndex < _stories.length - 1) {
+      stop(); // Stop reading the old story
+      setState(() {
+        _currentIndex++;
+      });
+    }
+  }
+
+  void _previousStory() {
+    if (_currentIndex > 0) {
+      stop(); // Stop reading the old story
+      setState(() {
+        _currentIndex--;
+      });
+    }
   }
 
   @override
@@ -32,154 +149,123 @@ class _MyHomePageState extends State<MyHomePage> {
         ),
         backgroundColor: Theme.of(context).colorScheme.surface,
       ),
-      body: Column(
-        children: [
-          Container(
-            height: 250,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.secondary,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white, width: 3),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Card(
-              color: Theme.of(context).colorScheme.surface,
-              elevation: 5,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Padding(
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _stories.isEmpty
+          ? const Center(child: Text("No stories found"))
+          : Column(
+            children: [
+              Padding(
                 padding: const EdgeInsets.all(8.0),
-                child: Column(
-                  children: [
-                    Row(
-                      spacing: 2,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      mainAxisSize: MainAxisSize.max,
-                      children: [
-                        Text(
-                          "Title",
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(50),
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainer,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: Icon(
-                              Icons.volume_up_outlined,
-                              color: Theme.of(context).colorScheme.primary,
-                              size: 50,
-                            ),
-                          ),
-                        ),
-                      ],
+                child: Container(
+                  height: 200,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.secondary,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white, width: 3),
+                  ),
+                  child: Image.asset(
+                    _stories[_currentIndex].coverImage,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 8.0,
+                  ),
+                  child: SingleChildScrollView(
+                    child: storycard(
+                      title: _stories[_currentIndex].title,
+                      content: _stories[_currentIndex].content,
+                      image: _stories[_currentIndex].coverImage,
                     ),
-                    Text(
-                      "story",
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
+                  ),
+                ),
+              ),
 
+              // Play/Pause Button
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    minimumSize: const Size(double.infinity, 50),
+                  ),
+                  onPressed: () {
+                    // Grab the content of the currently visible story
+                    final currentStoryText =
+                        _stories[_currentIndex].content;
+                    toggleButton(currentStoryText);
+                  },
+                  label: Text(
+                    isPlaying ? "Pause reading" : "Read me a story",
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelMedium?.copyWith(color: Colors.white),
+                  ),
+                  icon: Icon(
+                    isPlaying ? Icons.pause : Icons.music_note,
+                    color: Colors.white,
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              style: ButtonStyle(
-                backgroundColor: WidgetStateColor.resolveWith(
-                  (states) => Theme.of(context).colorScheme.primary,
-                ),
+              const SizedBox(height: 10),
+
+              // Navigation Controls
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  IconButton.filled(
+                    onPressed: _currentIndex > 0
+                        ? _previousStory
+                        : null, // Disables button if on first story
+                    icon: const Icon(Icons.arrow_back_outlined),
+                    iconSize: 32,
+                  ),
+
+                  // Optional: Show a counter (e.g., "1 / 5")
+                  Text(
+                    "${_currentIndex + 1} / ${_stories.length}",
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  IconButton.filled(
+                    onPressed: _currentIndex < _stories.length - 1
+                        ? _nextStory
+                        : null, // Disables button if on last story
+                    icon: const Icon(Icons.arrow_forward_outlined),
+                    iconSize: 32,
+                  ),
+                ],
               ),
-              onPressed: toggleButton,
-              label: Text(
-                "Read Me a Story",
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-              icon: Icon(Icons.music_note, color: Colors.white),
-            ),
+              const SizedBox(height: 16),
+
+              // Single Story Card Display
+
+            ],
           ),
-          const SizedBox(height: 10),
-        ],
-      ),
     );
   }
+}
 
-  Future<void> initTTS() async {
-    _flutterTts.getVoices
-        .then((data) {
-          List<Map> voices = List<Map>.from(data);
-          voices = voices
-              .where((voice) => voice['name'].contains('en'))
-              .toList(); // Filter for English voices
+class StoryRepository {
+  Future<List<Story>> loadLocalStories() async {
+    // Load the JSON string from the asset bundle
+    final String response = await rootBundle.loadString(
+      'assets/data/stories.json',
+    );
+    final List<dynamic> data = jsonDecode(response);
 
-          setState(() {
-            _currentVoice = voices.first;
-            setTTSVoice(_currentVoice);
-          });
-        })
-        .catchError((error) {
-          print("Error fetching voices: $error");
-        });
-  }
-
-  void setTTSVoice(Map voice) {
-    _flutterTts.setVoice({'name': voice['name'], 'locale': voice['locale']});
-  }
-
-  void speak(String text) {
-    _flutterTts.speak(text);
-    setState(() {
-      isPlaying = true;
-    });
-  }
-
-  void stop() {
-    _flutterTts.stop();
-    setState(() {
-      isPlaying = false;
-    });
-  }
-
-  void pause() {
-    _flutterTts.pause();
-    setState(() {
-      isPlaying = false;
-    });
-  }
-
-  void toggleButton() {
-    if (isPlaying) {
-      pause();
-    } else {
-      speak(
-        "An ant saw another ant struggling to carry food. It stopped and helped its friend. Together they carried the food back to their colony.",
-      );
-    }
-  }
-
-  void getStories() {
-    String jsonArrayString = '[{\"title\":\"The Lost Key\",\"story\":\"A boy named Rohan lost his house key on the way home. He searched everywhere and finally found it near a park bench. He learned to keep important things safely.\"},{\"title\":\"The Helpful Ant\",\"story\":\"An ant saw another ant struggling to carry food. It stopped and helped its friend. Together they carried the food back to their colony.\"},{\"title\":\"The Magic Seed\",\"story\":\"Maya planted a tiny seed in her garden. She watered it every day. Soon, a beautiful sunflower bloomed and brightened her yard.\"},{\"title\":\"The Brave Puppy\",\"story\":\"A small puppy heard strange noises outside at night. Instead of hiding, it barked loudly and alerted its owner. The noise was just a cat passing by.\"},{\"title\":\"The Paper Boat\",\"story\":\"During the rain, Aarav made a paper boat. He placed it in a puddle and watched it float away. It was a simple moment that made him smile.\"}]';
-// Decode to a List of dynamic elements
-    List<dynamic> dynamicList = jsonDecode(jsonArrayString) as List<dynamic>;
-    for(int i = 0; i < dynamicList.length; i++){
-      try{
-      print(dynamicList[i]['title']);
-      }catch(e){
-        print(e);
-      }
-    }
-    // print(dynamicList);
+    print(data);
+    // Map the raw JSON list to a list of Story objects
+    return data.map((json) => Story.fromJson(json)).toList();
   }
 }
