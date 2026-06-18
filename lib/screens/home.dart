@@ -3,7 +3,7 @@ import 'package:aistorybuddy/data/quizmodel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:aistorybuddy/data//storymodel.dart';
+import 'package:aistorybuddy/data/storymodel.dart';
 import 'package:aistorybuddy/utils/storycard.dart';
 import 'package:aistorybuddy/screens/quiz.dart';
 
@@ -21,12 +21,15 @@ class _MyHomePageState extends State<MyHomePage> {
   Map<String, String>? _currentVoice;
   bool isPlaying = false;
 
-  // --- New State Variables ---
+  //  State Variables
   List<Story> _stories = [];
   int _currentIndex = 0;
   bool _isLoading = true;
-
   List<Quiz> _quiz = [];
+
+  //  PageView Variables
+  final PageController _pageController = PageController();
+  double _progress = 0.5;
 
   @override
   void initState() {
@@ -38,11 +41,21 @@ class _MyHomePageState extends State<MyHomePage> {
 
   @override
   void dispose() {
+    _pageController.dispose();
     _flutterTts.stop();
     super.dispose();
   }
 
-  // Fetch stories and save them to the _stories list
+  void _onPageChanged(int index) {
+    setState(() {
+      _progress = index == 0 ? 0.5 : 1.0;
+    });
+    // Stop reading if swiped to quiz
+    if (index == 1 && isPlaying) {
+      stop();
+    }
+  }
+
   Future<void> _loadStories() async {
     final stories = await StoryRepository().loadLocalStories();
     if (mounted) {
@@ -55,14 +68,12 @@ class _MyHomePageState extends State<MyHomePage> {
 
   Future<void> _loadQuiz() async {
     final quiz = await QuizRepository().loadLocalQuiz();
-    // if (mounted) {
-    print(quiz);
+    if (mounted) {
       setState(() {
         _quiz = quiz;
       });
-    // }
+    }
   }
-
 
   Future<void> initTTS() async {
     try {
@@ -136,10 +147,9 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
-  // --- Navigation Logic ---
   void _nextStory() {
     if (_currentIndex < _stories.length - 1) {
-      stop(); // Stop reading the old story
+      stop();
       setState(() {
         _currentIndex++;
       });
@@ -148,7 +158,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
   void _previousStory() {
     if (_currentIndex > 0) {
-      stop(); // Stop reading the old story
+      stop();
       setState(() {
         _currentIndex--;
       });
@@ -158,153 +168,190 @@ class _MyHomePageState extends State<MyHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Text(
           widget.title,
-          style: TextStyle(color: Theme.of(context).colorScheme.primary),
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            color: Theme.of(context).colorScheme.primary,
+          ),
         ),
         backgroundColor: Theme.of(context).colorScheme.surface,
+        elevation: 0,
+        centerTitle: true,
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _stories.isEmpty
-          ? const Center(child: Text("No stories found"))
+          ? Center(
+              child: Text(
+                "No stories found",
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            )
           : Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Container(
-                    height: 200,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.secondary,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white, width: 3),
-                    ),
-                    child: Image.asset(
-                      _stories[_currentIndex].coverImage,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.center,
-                    ),
-                  ),
-                ),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16.0,
-                      vertical: 8.0,
-                    ),
-                    child: SingleChildScrollView(
-                      child: Storycard(
-                        title: _stories[_currentIndex].title,
-                        content: _stories[_currentIndex].content,
-                        image: _stories[_currentIndex].coverImage,
-                      ),
-                    ),
+                  child: PageView(
+                    controller: _pageController,
+                    onPageChanged: _onPageChanged,
+                    physics: const BouncingScrollPhysics(),
+                    children: [_buildStorySlide(), const QuizePage()],
                   ),
                 ),
-
-                // Play/Pause Button
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      minimumSize: const Size(double.infinity, 50),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 25.0,
-                        vertical: 20,
-                      ),
-                    ),
-                    onPressed: () {
-                      // Grab the content of the currently visible story
-                      final currentStoryText = _stories[_currentIndex].content;
-                      toggleButton(currentStoryText);
-                    },
-                    label: Text(
-                      isPlaying ? "Pause reading" : "Read me a story",
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Colors.white,
-                        fontSize: 30,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    icon: Icon(
-                      isPlaying ? Icons.pause : Icons.music_note,
-                      color: Colors.white,
-                      size: 30,
-                    ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20.0,
+                    vertical: 24.0,
                   ),
-                ),
-                const SizedBox(height: 10),
-
-                // Navigation Controls
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    IconButton.filled(
-                      onPressed: _currentIndex > 0
-                          ? _previousStory
-                          : null, // Disables button if on first story
-                      icon: const Icon(Icons.arrow_back_outlined),
-                      iconSize: 32,
-                    ),
-
-                    // Optional: Show a counter (e.g., "1 / 5")
-                    Text(
-                      "${_currentIndex + 1} / ${_stories.length}",
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    IconButton.filled(
-                      onPressed: _currentIndex < _stories.length - 1
-                          ? _nextStory
-                          : null, // Disables button if on last story
-                      icon: const Icon(Icons.arrow_forward_outlined),
-                      iconSize: 32,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                FloatingActionButton(
-                  onPressed: () {
-                    Navigator.push(
+                  child: LinearProgressIndicator(
+                    value: _progress,
+                    backgroundColor: Theme.of(
                       context,
-                      MaterialPageRoute(builder: (context) => const QuizePage()),
-                    );
-
-                  },
-                  child: Text("Quiz Time!"),
+                    ).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .tertiaryContainer, // Uses the green theme color
+                    minHeight: 8,
+                    borderRadius: BorderRadius.circular(
+                      16,
+                    ), // rounded: DEFAULT (1rem)
+                  ),
                 ),
               ],
             ),
+    );
+  }
+
+  Widget _buildStorySlide() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+          child: Container(
+            height: 200,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(24), // rounded: md
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+                width: 1,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(23),
+              child: Image.asset(
+                _stories[_currentIndex].coverImage,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20.0,
+              vertical: 8.0,
+            ),
+            child: SingleChildScrollView(
+              child: Storycard(
+                title: _stories[_currentIndex].title,
+                content: _stories[_currentIndex].content,
+                image: _stories[_currentIndex].coverImage,
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              minimumSize: const Size(double.infinity, 60),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(9999),
+              ),
+              elevation: 0,
+            ),
+            onPressed: () {
+              final currentStoryText = _stories[_currentIndex].content;
+              toggleButton(currentStoryText);
+            },
+            label: Text(
+              isPlaying ? "Pause reading" : "Read me a story",
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onPrimary,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            icon: Icon(
+              isPlaying ? Icons.pause : Icons.volume_up,
+              color: Theme.of(context).colorScheme.onPrimary,
+              size: 24,
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            IconButton.filled(
+              style: IconButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                foregroundColor: Theme.of(
+                  context,
+                ).colorScheme.onPrimaryContainer,
+              ),
+              onPressed: _currentIndex > 0 ? _previousStory : null,
+              icon: const Icon(Icons.arrow_back_outlined),
+              iconSize: 24,
+            ),
+            Text(
+              "${_currentIndex + 1} / ${_stories.length}",
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            IconButton.filled(
+              style: IconButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                foregroundColor: Theme.of(
+                  context,
+                ).colorScheme.onPrimaryContainer,
+              ),
+              onPressed: _currentIndex < _stories.length - 1
+                  ? _nextStory
+                  : null,
+              icon: const Icon(Icons.arrow_forward_outlined),
+              iconSize: 24,
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+      ],
     );
   }
 }
 
 class StoryRepository {
   Future<List<Story>> loadLocalStories() async {
-    // Load the JSON string from the asset bundle
     final String response = await rootBundle.loadString(
       'assets/data/stories.json',
     );
     final List<dynamic> data = jsonDecode(response);
-    // Map the raw JSON list to a list of Story objects
     return data.map((json) => Story.fromJson(json)).toList();
   }
 }
 
 class QuizRepository {
   Future<List<Quiz>> loadLocalQuiz() async {
-    // Load the JSON string from the asset bundle
     final String response = await rootBundle.loadString(
       'assets/data/quiz.json',
     );
     final List<dynamic> data = jsonDecode(response);
-    // Map the raw JSON list to a list of Story objects
     return data.map((json) => Quiz.fromJson(json)).toList();
   }
 }

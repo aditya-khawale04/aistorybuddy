@@ -5,7 +5,12 @@ class PrimaryButton extends StatelessWidget {
   final VoidCallback onPressed;
   final Icon? icon;
 
-  const PrimaryButton({super.key, required this.title, required this.onPressed,this.icon});
+  const PrimaryButton({
+    super.key,
+    required this.title,
+    required this.onPressed,
+    this.icon,
+  });
 
   @override
   Widget build(BuildContext context) {
