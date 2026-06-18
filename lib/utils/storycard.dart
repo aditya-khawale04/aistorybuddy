@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-class storycard extends StatelessWidget {
+class Storycard extends StatelessWidget {
   final dynamic content;
 
   final dynamic title;
   final dynamic image;
 
-  const storycard({
+  const Storycard({
     super.key,
     required this.title,
     required this.content,

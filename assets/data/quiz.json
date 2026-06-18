@@ -1,0 +1,67 @@
+[
+  {
+    "question": "What colour was Pip the Robot's lost gear?",
+    "options": ["Red", "Green", "Blue", "Yellow"],
+    "answer": "Blue"
+  },
+  {
+    "question": "What animal helped Lily find the hidden waterfall?",
+    "options": ["Rabbit", "Fox", "Owl", "Deer"],
+    "answer": "Fox"
+  },
+  {
+    "question": "Which object allowed Ethan to repair time?",
+    "options": ["Silver Bell", "Golden Key", "Crystal Ring", "Magic Watch"],
+    "answer": "Golden Key"
+  },
+  {
+    "question": "Where did Noah find the fallen star?",
+    "options": ["Beach", "Forest", "Meadow", "Cave"],
+    "answer": "Meadow"
+  },
+  {
+    "question": "What kind of tree revealed the forest's secret to Lily?",
+    "options": ["Pine Tree", "Maple Tree", "Oak Tree", "Birch Tree"],
+    "answer": "Oak Tree"
+  },
+  {
+    "question": "What gift did the moon island creatures give Captain Leo?",
+    "options": ["Silver Sword", "Crystal Compass", "Golden Coin", "Magic Map"],
+    "answer": "Crystal Compass"
+  },
+  {
+    "question": "What special ability did the golden feather give Arjun?",
+    "options": [
+      "Control the wind",
+      "Speak with birds",
+      "See the future",
+      "Become invisible"
+    ],
+    "answer": "Speak with birds"
+  },
+  {
+    "question": "What magical item did Mia discover in the old chest?",
+    "options": [
+      "Golden Palette",
+      "Magic Paintbrush",
+      "Silver Pencil",
+      "Crystal Canvas"
+    ],
+    "answer": "Magic Paintbrush"
+  },
+  {
+    "question": "What did Ava and Ben find inside the treasure chest in the crystal cave?",
+    "options": [
+      "Gold Coins",
+      "Jewels",
+      "Ancient Books",
+      "Silver Statues"
+    ],
+    "answer": "Ancient Books"
+  },
+  {
+    "question": "Where did Sam discover the flying bicycle?",
+    "options": ["Attic", "Garage", "Barn", "Basement"],
+    "answer": "Barn"
+  }
+]
