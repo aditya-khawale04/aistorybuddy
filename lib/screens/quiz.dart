@@ -3,6 +3,7 @@ import 'package:aistorybuddy/data/quizmodel.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'package:confetti/confetti.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 class QuizePage extends StatefulWidget {
   const QuizePage({super.key});
@@ -13,6 +14,8 @@ class QuizePage extends StatefulWidget {
 
 class _QuizePageState extends State<QuizePage>
     with SingleTickerProviderStateMixin {
+  final player = AudioPlayer();
+  final AudioCache audioCache = AudioCache();
   String _selectedValue = "";
   List<Quiz> _quiz = [];
   int _curerntIndexOfQuestion = 0;
@@ -31,7 +34,7 @@ class _QuizePageState extends State<QuizePage>
     super.initState();
     _loadQuiz();
 
-    // Setup Confetti Animation
+    audioCache.load("assets/audio/celebration.mp3");
     _confettiController = ConfettiController(
       duration: const Duration(seconds: 2),
     );
@@ -255,7 +258,7 @@ class _QuizePageState extends State<QuizePage>
                                 ),
                                 elevation: 0,
                               ),
-                              onPressed: () {
+                              onPressed: () async {
                                 if (_selectedValue.isEmpty) {
                                   _shakeController.forward(from: 0.0);
                                   return;
@@ -271,6 +274,7 @@ class _QuizePageState extends State<QuizePage>
                                 });
 
                                 if (isCorrect) {
+                                  await player.play(AssetSource('audio/celebration.mp3'));
                                   _confettiController.play();
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -289,10 +293,11 @@ class _QuizePageState extends State<QuizePage>
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(16),
                                       ),
-                                      duration: const Duration(seconds: 2),
+                                      duration: const Duration(seconds: 1),
                                     ),
                                   );
                                 } else {
+                                  await player.play(AssetSource('audio/error.mp3'));
                                   _shakeController.forward(from: 0.0);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -311,7 +316,7 @@ class _QuizePageState extends State<QuizePage>
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(16),
                                       ),
-                                      duration: const Duration(seconds: 2),
+                                      duration: const Duration(seconds: 1),
                                     ),
                                   );
                                 }

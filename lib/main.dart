@@ -57,7 +57,7 @@ class MyApp extends StatelessWidget {
             fontSize: 48,
             fontWeight: FontWeight.w800,
             height: 56 / 48,
-            letterSpacing: -0.96, // 48 * -0.02
+            letterSpacing: -0.96,
           ),
           headlineMedium: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
