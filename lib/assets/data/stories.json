@@ -1,0 +1,16 @@
+[
+  {
+    "id": "1",
+    "title": "The Whispering Woods",
+    "author": "Jane Doe",
+    "content": "Deep within the forest, the trees had secrets...",
+    "coverImage": "assets/images/woods.png"
+  },
+  {
+    "id": "2",
+    "title": "The Midnight Clock",
+    "author": "John Smith",
+    "content": "When the clock struck thirteen, time stopped...",
+    "coverImage": "assets/images/clock.png"
+  }
+]
